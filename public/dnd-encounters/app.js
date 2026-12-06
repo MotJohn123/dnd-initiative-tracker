@@ -240,42 +240,81 @@ function showConfirmDialog(message, title = 'Confirm') {
     });
 }
 
-// Custom Prompt Dialog (replaces native prompt() for better split-screen support)
-function showPromptDialog(message, defaultValue = '', title = 'Enter Value') {
+function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
     return new Promise((resolve) => {
-        const modal = document.getElementById('prompt-dialog-modal');
-        const titleEl = document.getElementById('prompt-dialog-title');
-        const labelEl = document.getElementById('prompt-dialog-label');
-        const inputEl = document.getElementById('prompt-dialog-input');
-        const okBtn = document.getElementById('prompt-dialog-ok');
-        const cancelBtn = document.getElementById('prompt-dialog-cancel');
+        const modal = document.getElementById('initiative-dialog-modal');
+        const titleEl = document.getElementById('initiative-dialog-title');
+        const labelEl = document.getElementById('initiative-dialog-label');
+        const inputEl = document.getElementById('initiative-roll-input');
+        const bonusEl = document.getElementById('initiative-bonus');
+        const totalEl = document.getElementById('initiative-total');
+        const errorEl = document.getElementById('initiative-roll-error');
+        const addBtn = document.getElementById('initiative-add-button');
+        const rollBtn = document.getElementById('initiative-roll-add-button');
+        const cancelBtn = document.getElementById('initiative-cancel-button');
         const closeBtn = modal.querySelector('.modal-close');
         
         titleEl.textContent = title;
         labelEl.textContent = message;
-        inputEl.value = defaultValue;
+        inputEl.value = '10';
+        bonusEl.textContent = `Initiative bonus: ${bonus >= 0 ? '+' : ''}${bonus}`;
+        errorEl.textContent = '';
+
+        const updateTotal = () => {
+            const roll = inputEl.valueAsNumber;
+            totalEl.textContent = Number.isInteger(roll) && roll >= 1 && roll <= 20
+                ? `Total: ${roll + bonus}`
+                : 'Total: —';
+        };
         
         const cleanup = () => {
             modal.classList.remove('active');
-            okBtn.removeEventListener('click', onOk);
+            addBtn.removeEventListener('click', onAdd);
+            rollBtn.removeEventListener('click', onRandomRoll);
             cancelBtn.removeEventListener('click', onCancel);
             closeBtn.removeEventListener('click', onCancel);
             modal.removeEventListener('click', onBackdrop);
+            inputEl.removeEventListener('input', updateTotal);
             inputEl.removeEventListener('keydown', onKeydown);
         };
         
-        const onOk = () => { cleanup(); resolve(inputEl.value); };
+        const onAdd = () => {
+            const roll = inputEl.valueAsNumber;
+            if (!Number.isInteger(roll) || roll < 1 || roll > 20) {
+                errorEl.textContent = 'Enter a d20 roll from 1 to 20.';
+                return;
+            }
+            cleanup();
+            resolve(roll);
+        };
+        const onRandomRoll = () => {
+            inputEl.value = String(Math.floor(Math.random() * 20) + 1);
+            const roll = inputEl.valueAsNumber;
+            cleanup();
+            resolve(roll);
+        };
         const onCancel = () => { cleanup(); resolve(null); };
         const onBackdrop = (e) => { if (e.target === modal) { cleanup(); resolve(null); } };
-        const onKeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); onOk(); } };
+        const onKeydown = (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                onAdd();
+            } else if (e.key === 'Escape') {
+                cleanup();
+                resolve(null);
+            }
+        };
         
-        okBtn.addEventListener('click', onOk);
+        addBtn.addEventListener('click', onAdd);
+        rollBtn.addEventListener('click', onRandomRoll);
         cancelBtn.addEventListener('click', onCancel);
         closeBtn.addEventListener('click', onCancel);
         modal.addEventListener('click', onBackdrop);
+        inputEl.addEventListener('input', updateTotal);
         inputEl.addEventListener('keydown', onKeydown);
         
         modal.classList.add('active');
+        updateTotal();
         inputEl.focus();
         inputEl.select();
     });
@@ -1521,6 +1560,13 @@ function extractCreatureFromCSV(values, headerMap) {
 
     const name = get('name');
     if (!name) return null;
+    const initiativeText = get('initiative') || get('initiativebonus');
+    const initiativeModifierMatch = initiativeText.match(/[+-]\s*\d+/);
+    const initiativeBonus = initiativeModifierMatch
+        ? parseInt(initiativeModifierMatch[0].replace(/\s/g, ''), 10)
+        : /^\s*\d+\s*$/.test(initiativeText)
+            ? parseInt(initiativeText, 10)
+            : null;
 
     // Parse HP - handle formats like "195 (17d12 + 85)" or just "195"
     const hpText = get('hp');
@@ -1668,6 +1714,7 @@ function extractCreatureFromCSV(values, headerMap) {
             wis: parseInt(get('wisdom')) || 10,
             cha: parseInt(get('charisma')) || 10
         },
+        initiativeBonus,
         senses: get('senses'),
         savingThrows: get('savingthrows'),
         skills: get('skills'),
@@ -2075,15 +2122,15 @@ window.sendToTracker = async function(npcIndex) {
         return;
     }
 
-    // Prompt for initiative using custom dialog
-    const initiativeStr = await showPromptDialog(
-        `Enter initiative for ${npc.displayName}:`,
-        '10',
-        'Add to Initiative'
+    const initiativeBonus = Number.isInteger(npc.initiativeBonus)
+        ? npc.initiativeBonus
+        : Math.floor(((Number(npc.stats?.dex) || 10) - 10) / 2);
+    const d20Roll = await showInitiativeDialog(
+        `Enter the d20 roll for ${npc.displayName}:`,
+        initiativeBonus
     );
-    if (initiativeStr === null) return; // Cancelled
-    
-    const initiative = parseInt(initiativeStr) || 10;
+    if (d20Roll === null) return;
+    const initiative = d20Roll + initiativeBonus;
 
     // Get auth token from parent window's localStorage (if in iframe) or current localStorage
     let token = localStorage.getItem('token');
@@ -2164,7 +2211,8 @@ window.sendToTracker = async function(npcIndex) {
         });
 
         if (updateRes.ok) {
-            showToast(`${npc.displayName} added to initiative tracker!`, 'success');
+            const bonusText = initiativeBonus >= 0 ? `+${initiativeBonus}` : String(initiativeBonus);
+            showToast(`${npc.displayName} added! Initiative: ${d20Roll} ${bonusText} = ${initiative}`, 'success');
             // Notify parent window to refresh the battle display
             if (window.parent !== window) {
                 window.parent.postMessage({ type: 'npc-added-to-tracker' }, '*');

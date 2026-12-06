@@ -468,22 +468,26 @@
         </div>
     </div>
 
-    <!-- Modal: Custom Prompt Dialog -->
-    <div id="prompt-dialog-modal" class="modal">
+    <!-- Modal: Initiative Roll -->
+    <div id="initiative-dialog-modal" class="modal">
         <div class="modal-content modal-small">
             <div class="modal-header">
-                <h3 id="prompt-dialog-title">Enter Value</h3>
+                <h3 id="initiative-dialog-title">Roll Initiative</h3>
                 <button class="modal-close">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <label id="prompt-dialog-label" for="prompt-dialog-input"></label>
-                    <input type="text" id="prompt-dialog-input" placeholder="">
+                    <label id="initiative-dialog-label" for="initiative-roll-input"></label>
+                    <input type="number" id="initiative-roll-input" min="1" max="20" step="1" value="10">
                 </div>
+                <p id="initiative-bonus" class="initiative-roll-summary"></p>
+                <p id="initiative-total" class="initiative-roll-total"></p>
+                <p id="initiative-roll-error" class="initiative-roll-error" role="alert"></p>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" id="prompt-dialog-cancel">Cancel</button>
-                <button class="btn btn-primary" id="prompt-dialog-ok">OK</button>
+                <button class="btn btn-secondary" id="initiative-cancel-button">Cancel</button>
+                <button class="btn btn-secondary" id="initiative-roll-add-button">Roll d20 &amp; Add</button>
+                <button class="btn btn-primary" id="initiative-add-button">Add to Tracker</button>
             </div>
         </div>
     </div>

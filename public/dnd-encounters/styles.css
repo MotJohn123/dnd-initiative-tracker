@@ -1520,6 +1520,23 @@ body {
     gap: 10px;
 }
 
+.initiative-roll-summary {
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.initiative-roll-total {
+    color: var(--primary);
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.initiative-roll-error {
+    color: #ef4444;
+    min-height: 1.25rem;
+    margin-top: 6px;
+}
+
 /* Forms */
 .form-group {
     margin-bottom: 15px;
