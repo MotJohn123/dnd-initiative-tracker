@@ -251,6 +251,8 @@ function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
         const errorEl = document.getElementById('initiative-roll-error');
         const addBtn = document.getElementById('initiative-add-button');
         const rollBtn = document.getElementById('initiative-roll-add-button');
+        const advantageBtn = document.getElementById('initiative-advantage-button');
+        const disadvantageBtn = document.getElementById('initiative-disadvantage-button');
         const cancelBtn = document.getElementById('initiative-cancel-button');
         const closeBtn = modal.querySelector('.modal-close');
         
@@ -271,6 +273,8 @@ function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
             modal.classList.remove('active');
             addBtn.removeEventListener('click', onAdd);
             rollBtn.removeEventListener('click', onRandomRoll);
+            advantageBtn.removeEventListener('click', onAdvantageRoll);
+            disadvantageBtn.removeEventListener('click', onDisadvantageRoll);
             cancelBtn.removeEventListener('click', onCancel);
             closeBtn.removeEventListener('click', onCancel);
             modal.removeEventListener('click', onBackdrop);
@@ -278,20 +282,37 @@ function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
             inputEl.removeEventListener('keydown', onKeydown);
         };
         
+        const completeRoll = (rolls, mode) => {
+            const d20Roll = mode === 'advantage'
+                ? Math.max(...rolls)
+                : mode === 'disadvantage'
+                    ? Math.min(...rolls)
+                    : rolls[0];
+            cleanup();
+            resolve({ d20Roll, rolls, mode });
+        };
         const onAdd = () => {
             const roll = inputEl.valueAsNumber;
             if (!Number.isInteger(roll) || roll < 1 || roll > 20) {
                 errorEl.textContent = 'Enter a d20 roll from 1 to 20.';
                 return;
             }
-            cleanup();
-            resolve(roll);
+            completeRoll([roll], 'manual');
         };
         const onRandomRoll = () => {
-            inputEl.value = String(Math.floor(Math.random() * 20) + 1);
-            const roll = inputEl.valueAsNumber;
-            cleanup();
-            resolve(roll);
+            completeRoll([Math.floor(Math.random() * 20) + 1], 'normal');
+        };
+        const onAdvantageRoll = () => {
+            completeRoll([
+                Math.floor(Math.random() * 20) + 1,
+                Math.floor(Math.random() * 20) + 1
+            ], 'advantage');
+        };
+        const onDisadvantageRoll = () => {
+            completeRoll([
+                Math.floor(Math.random() * 20) + 1,
+                Math.floor(Math.random() * 20) + 1
+            ], 'disadvantage');
         };
         const onCancel = () => { cleanup(); resolve(null); };
         const onBackdrop = (e) => { if (e.target === modal) { cleanup(); resolve(null); } };
@@ -307,6 +328,8 @@ function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
         
         addBtn.addEventListener('click', onAdd);
         rollBtn.addEventListener('click', onRandomRoll);
+        advantageBtn.addEventListener('click', onAdvantageRoll);
+        disadvantageBtn.addEventListener('click', onDisadvantageRoll);
         cancelBtn.addEventListener('click', onCancel);
         closeBtn.addEventListener('click', onCancel);
         modal.addEventListener('click', onBackdrop);
@@ -2131,11 +2154,12 @@ window.sendToTracker = async function(npcIndex) {
     const initiativeBonus = Number.isInteger(npc.initiativeBonus)
         ? npc.initiativeBonus
         : Math.floor(((Number(npc.stats?.dex) || 10) - 10) / 2);
-    const d20Roll = await showInitiativeDialog(
+    const initiativeRoll = await showInitiativeDialog(
         `Enter the d20 roll for ${npc.displayName}:`,
         initiativeBonus
     );
-    if (d20Roll === null) return;
+    if (initiativeRoll === null) return;
+    const d20Roll = initiativeRoll.d20Roll;
     const initiative = d20Roll + initiativeBonus;
 
     // Get auth token from parent window's localStorage (if in iframe) or current localStorage
@@ -2218,7 +2242,12 @@ window.sendToTracker = async function(npcIndex) {
 
         if (updateRes.ok) {
             const bonusText = initiativeBonus >= 0 ? `+${initiativeBonus}` : String(initiativeBonus);
-            showToast(`${npc.displayName} added! Initiative: ${d20Roll} ${bonusText} = ${initiative}`, 'success');
+            const rollDetails = initiativeRoll.mode === 'advantage'
+                ? `Advantage (${initiativeRoll.rolls.join(', ')}; chose ${d20Roll})`
+                : initiativeRoll.mode === 'disadvantage'
+                    ? `Disadvantage (${initiativeRoll.rolls.join(', ')}; chose ${d20Roll})`
+                    : String(d20Roll);
+            showToast(`${npc.displayName} added! Initiative: ${rollDetails} ${bonusText} = ${initiative}`, 'success');
             // Notify parent window to refresh the battle display
             if (window.parent !== window) {
                 window.parent.postMessage({ type: 'npc-added-to-tracker' }, '*');

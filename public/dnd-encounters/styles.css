@@ -1531,6 +1531,13 @@ body {
     font-weight: 700;
 }
 
+.initiative-roll-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 20px 15px;
+}
+
 .initiative-roll-error {
     color: #ef4444;
     min-height: 1.25rem;
