@@ -1743,6 +1743,7 @@ function extractCreatureFromCSV(values, headerMap) {
 
 function renderParsedCreatures() {
     const container = document.getElementById('parsed-creatures');
+    const selectedEncounterId = document.getElementById('target-encounter-select')?.value;
     
     if (state.parsedCreatures.length === 0) {
         container.innerHTML = '';
@@ -1806,6 +1807,11 @@ function renderParsedCreatures() {
             `}).join('')}
         </div>
     `;
+
+    const encounterSelect = document.getElementById('target-encounter-select');
+    if (encounterSelect && selectedEncounterId) {
+        encounterSelect.value = selectedEncounterId;
+    }
 }
 
 window.addAllToNewEncounter = function() {
