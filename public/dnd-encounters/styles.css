@@ -754,6 +754,7 @@ body {
     font-weight: bold;
     color: var(--primary);
     font-size: 0.85rem;
+    cursor: pointer;
 }
 
 .passive-perception {
@@ -762,6 +763,7 @@ body {
     color: var(--text-muted);
     font-size: 0.8rem;
     white-space: nowrap;
+    cursor: pointer;
 }
 
 /* HP Cell */
@@ -1041,6 +1043,20 @@ body {
     font-family: inherit;
     outline: none;
     width: 120px;
+}
+
+.inline-stat-input {
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--bg-darker);
+    border: 2px solid var(--primary);
+    border-radius: 4px;
+    padding: 2px;
+    font-size: inherit;
+    font-family: inherit;
+    outline: none;
+    width: 42px;
+    text-align: center;
 }
 
 /* NPC Card (legacy support) */

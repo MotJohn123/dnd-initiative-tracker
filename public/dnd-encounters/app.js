@@ -739,8 +739,8 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
                 ${isGrouped ? '' : `<span class="npc-type-info">${npc.size} ${npc.type}</span>`}
             </td>
             <td class="col-ac">
-                <span class="ac-value">${npc.ac}</span>
-                <span class="passive-perception" title="Passive Perception">PP ${getPassivePerception(npc)}</span>
+                <span class="ac-value" title="Click to edit Armor Class" onclick="startInlineStatEdit(${index}, 'ac', this)">${npc.ac}</span>
+                <span class="passive-perception" title="Click to edit Passive Perception" onclick="startInlineStatEdit(${index}, 'passivePerception', this)">PP ${getPassivePerception(npc)}</span>
             </td>
             <td class="col-hp">
                 <div class="hp-cell">
@@ -773,6 +773,10 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
 }
 
 function getPassivePerception(npc) {
+    if (Number.isInteger(npc.passivePerception)) {
+        return npc.passivePerception;
+    }
+
     const passivePerceptionMatch = (npc.senses || '').match(/passive perception\s+(\d+)/i);
     if (passivePerceptionMatch) {
         return parseInt(passivePerceptionMatch[1], 10);
@@ -1250,6 +1254,55 @@ window.startInlineRename = function(index, element) {
     });
     
     input.addEventListener('blur', saveName);
+};
+
+window.startInlineStatEdit = function(index, field, element) {
+    const npc = state.currentEncounter.npcs[index];
+    const currentValue = field === 'ac' ? npc.ac : getPassivePerception(npc);
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.step = '1';
+    input.value = currentValue;
+    input.className = 'inline-stat-input';
+    input.setAttribute('aria-label', field === 'ac' ? 'Armor Class' : 'Passive Perception');
+
+    element.replaceWith(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const finishEdit = (save) => {
+        if (finished) return;
+        finished = true;
+
+        if (save) {
+            const newValue = input.valueAsNumber;
+            if (!Number.isInteger(newValue) || newValue < 0) {
+                showToast(`Please enter a valid ${field === 'ac' ? 'Armor Class' : 'Passive Perception'}`, 'error');
+            } else if (field === 'ac') {
+                npc.ac = newValue;
+                npc.acText = String(newValue);
+                saveToStorage();
+            } else {
+                npc.passivePerception = newValue;
+                saveToStorage();
+            }
+        }
+
+        renderNpcs();
+    };
+
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            finishEdit(true);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            finishEdit(false);
+        }
+    });
+    input.addEventListener('blur', () => finishEdit(true));
 };
 
 function confirmRename() {
