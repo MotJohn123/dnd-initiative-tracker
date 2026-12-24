@@ -993,6 +993,105 @@ body {
     text-align: right;
 }
 
+.btn-roll-toggle.active {
+    background: var(--primary);
+    color: var(--bg-dark);
+}
+
+.npc-roller-row > td {
+    background: var(--bg-darker);
+    padding: 10px 14px;
+}
+
+.npc-attack-list {
+    display: grid;
+    gap: 8px;
+}
+
+.npc-attack {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.npc-attack-info {
+    display: grid;
+    gap: 2px;
+}
+
+.npc-attack-info strong {
+    color: var(--primary);
+}
+
+.npc-attack-info span,
+.npc-no-attacks {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.npc-attack-buttons {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.npc-attack-buttons button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.npc-no-attacks {
+    padding: 4px;
+}
+
+.roll-log {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.roll-log[hidden] {
+    display: none;
+}
+
+.roll-log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.roll-log-header h3 {
+    color: var(--primary);
+    font-size: 1rem;
+}
+
+#roll-log-entries {
+    display: grid;
+    gap: 4px;
+    max-height: 180px;
+    overflow-y: auto;
+    list-style: none;
+}
+
+#roll-log-entries li {
+    display: flex;
+    gap: 10px;
+    font-size: 0.85rem;
+}
+
+#roll-log-entries time {
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
 .btn-icon {
     background: transparent;
     border: none;

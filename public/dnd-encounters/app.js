@@ -7,7 +7,9 @@ const state = {
     encounters: [],
     currentEncounter: null,
     parsedCreatures: [],
-    editingNpcIndex: null
+    editingNpcIndex: null,
+    expandedRollers: new Set(),
+    rollLog: []
 };
 
 // Initialize App
@@ -123,6 +125,10 @@ function initEventListeners() {
     // CSV Import
     document.getElementById('parse-csv-btn').addEventListener('click', parseCSV);
     document.getElementById('clear-csv-btn').addEventListener('click', clearCSVImport);
+    document.getElementById('clear-roll-log-btn').addEventListener('click', () => {
+        state.rollLog = [];
+        renderRollLog();
+    });
     
     // File upload
     const fileInput = document.getElementById('csv-file-input');
@@ -240,7 +246,7 @@ function showConfirmDialog(message, title = 'Confirm') {
     });
 }
 
-function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
+function showInitiativeDialog(message, bonus, title = 'Roll Initiative', buttonLabels = {}) {
     return new Promise((resolve) => {
         const modal = document.getElementById('initiative-dialog-modal');
         const titleEl = document.getElementById('initiative-dialog-title');
@@ -255,12 +261,16 @@ function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
         const disadvantageBtn = document.getElementById('initiative-disadvantage-button');
         const cancelBtn = document.getElementById('initiative-cancel-button');
         const closeBtn = modal.querySelector('.modal-close');
+        const originalAddLabel = addBtn.textContent;
+        const originalRollLabel = rollBtn.textContent;
         
         titleEl.textContent = title;
         labelEl.textContent = message;
         inputEl.value = '10';
-        bonusEl.textContent = `Initiative bonus: ${bonus >= 0 ? '+' : ''}${bonus}`;
+        bonusEl.textContent = `${buttonLabels.bonusLabel || 'Initiative bonus'}: ${bonus >= 0 ? '+' : ''}${bonus}`;
         errorEl.textContent = '';
+        if (buttonLabels.confirm) addBtn.textContent = buttonLabels.confirm;
+        if (buttonLabels.roll) rollBtn.textContent = buttonLabels.roll;
 
         const updateTotal = () => {
             const roll = inputEl.valueAsNumber;
@@ -280,6 +290,8 @@ function showInitiativeDialog(message, bonus, title = 'Roll Initiative') {
             modal.removeEventListener('click', onBackdrop);
             inputEl.removeEventListener('input', updateTotal);
             inputEl.removeEventListener('keydown', onKeydown);
+            addBtn.textContent = originalAddLabel;
+            rollBtn.textContent = originalRollLabel;
         };
         
         const completeRoll = (rolls, mode) => {
@@ -412,6 +424,8 @@ function openEncounter(encounterId) {
     if (!encounter) return;
 
     state.currentEncounter = encounter;
+    state.expandedRollers.clear();
+    state.rollLog = [];
     document.getElementById('encounter-title').textContent = encounter.name;
 
     // Hide nav, show encounter view
@@ -655,6 +669,7 @@ function renderNpcs() {
                 <p>Add NPCs to this encounter to start tracking!</p>
             </div>
         `;
+        renderRollLog();
         return;
     }
 
@@ -692,6 +707,7 @@ function renderNpcs() {
     `;
 
     attachNpcEventListeners();
+    renderRollLog();
 }
 
 function renderNpcGroup(group) {
@@ -729,6 +745,8 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
     const hpPercent = Math.max(0, (npc.currentHp / npc.maxHp) * 100);
     const hpClass = hpPercent > 50 ? 'high' : hpPercent > 25 ? 'medium' : 'low';
     const isDead = npc.currentHp <= 0;
+    const attacks = getNpcAttacks(npc);
+    const isRollerOpen = state.expandedRollers.has(npc.id);
 
     return `
         <tr class="npc-row ${isDead ? 'dead' : ''} ${isGrouped ? 'grouped' : ''}" data-index="${index}">
@@ -762,6 +780,13 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
                 ${renderCompactTrackers(npc, index)}
             </td>
             <td class="col-actions">
+                <button class="btn-icon btn-roll-toggle ${isRollerOpen ? 'active' : ''}"
+                        onclick="toggleNpcRoller(${index})"
+                        title="Roll attacks"
+                        aria-label="Roll attacks for ${escapeHtml(npc.displayName)}"
+                        aria-expanded="${isRollerOpen}">
+                    <i class="fas fa-dice-d20"></i>
+                </button>
                 <button class="btn-icon btn-tracker" onclick="sendToTracker(${index})" title="Send to Initiative Tracker"><i class="fas fa-crosshairs"></i></button>
                 <button class="btn-icon" onclick="showFullStats(${index})" title="View Stats"><i class="fas fa-book"></i></button>
                 ${isGrouped ? '' : `<button class="btn-icon" onclick="duplicateNpc(${index})" title="Copy"><i class="fas fa-copy"></i></button>`}
@@ -769,8 +794,200 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
                 <button class="btn-icon btn-danger" onclick="deleteNpc(${index})" title="Delete"><i class="fas fa-trash"></i></button>
             </td>
         </tr>
+        ${isRollerOpen ? `
+            <tr class="npc-roller-row">
+                <td colspan="6">
+                    ${attacks.length ? `
+                        <div class="npc-attack-list">
+                            ${attacks.map((attack, attackIndex) => `
+                                <div class="npc-attack">
+                                    <div class="npc-attack-info">
+                                        <strong>${escapeHtml(attack.name)}</strong>
+                                        <span>${escapeHtml(attack.attackType)} attack · ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} to hit${attack.range ? ` · ${escapeHtml(attack.range)}` : ''}</span>
+                                        <span>${attack.damage.length ? attack.damage.map(part => `${escapeHtml(part.formula)} ${escapeHtml(part.type)}`).join(' + ') : 'Damage dice not detected'}</span>
+                                    </div>
+                                    <div class="npc-attack-buttons">
+                                        <button class="btn btn-secondary btn-sm" onclick="rollNpcAttack(${index}, ${attackIndex})">Roll Attack</button>
+                                        <button class="btn btn-primary btn-sm" onclick="rollNpcDamage(${index}, ${attackIndex})" ${attack.damage.length ? '' : 'disabled'}>Roll Damage</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : '<p class="npc-no-attacks">No rollable attacks found in this NPC&apos;s actions.</p>'}
+                </td>
+            </tr>
+        ` : ''}
     `;
 }
+
+function getNpcAttacks(npc) {
+    const actionText = [npc.actions, npc.bonusActions, npc.reactions, npc.legendaryActions]
+        .filter(Boolean)
+        .join('\n');
+    const lines = actionText.replace(/\r/g, '\n').split('\n');
+    const attacks = [];
+
+    lines.forEach((line, index) => {
+        if (!/(?:Attack Roll:|(?:Weapon|Spell) Attack:)/i.test(line)) return;
+
+        const actionMatch = line.match(/^\s*([^.]+)\.\s*(.*)$/);
+        if (!actionMatch) return;
+
+        let description = actionMatch[2];
+        if (!/\bHit:/i.test(description) && lines[index + 1] && /\bHit:/i.test(lines[index + 1])) {
+            description += ` ${lines[index + 1]}`;
+        }
+
+        const bonusMatch = description.match(/(?:Attack Roll:\s*|(?:Weapon|Spell) Attack:\s*)([+-]\s*\d+)(?:\s+to hit)?/i);
+        if (!bonusMatch) return;
+
+        const hitIndex = description.search(/\bHit:/i);
+        const header = hitIndex === -1 ? description : description.slice(0, hitIndex);
+        const ranges = [...header.matchAll(/\b(reach|range)\s+([\d]+(?:\s*[/–-]\s*[\d]+)?)\s*ft\.?/gi)]
+            .map(match => `${match[1][0].toUpperCase()}${match[1].slice(1)} ${match[2].replace(/\s/g, '')} ft.`);
+        const damageText = hitIndex === -1 ? '' : description.slice(hitIndex + 4);
+        const damage = [];
+        const damagePattern = /(?:\d+\s*)?\(([^)]+)\)\s*([a-z][a-z -]*?)\s+damage/gi;
+        let damageMatch;
+
+        while ((damageMatch = damagePattern.exec(damageText)) !== null) {
+            if (isValidDiceFormula(damageMatch[1])) {
+                damage.push({ formula: damageMatch[1].trim(), type: damageMatch[2].trim() });
+            }
+        }
+
+        if (damage.length === 0) {
+            const simpleDamagePattern = /\b((?:\d+)?d\d+(?:\s*[+-]\s*\d+)?)\s+([a-z][a-z -]*?)\s+damage/gi;
+            while ((damageMatch = simpleDamagePattern.exec(damageText)) !== null) {
+                if (isValidDiceFormula(damageMatch[1])) {
+                    damage.push({ formula: damageMatch[1].trim(), type: damageMatch[2].trim() });
+                }
+            }
+        }
+
+        attacks.push({
+            name: actionMatch[1].trim(),
+            bonus: parseInt(bonusMatch[1].replace(/\s/g, ''), 10),
+            attackType: /^\s*(Melee or Ranged|Melee|Ranged)/i.exec(description)?.[1] || 'Attack',
+            range: ranges.join(' / '),
+            damage
+        });
+    });
+
+    return attacks;
+}
+
+function isValidDiceFormula(formula) {
+    const normalized = formula.replace(/[−–]/g, '-').replace(/\s/g, '');
+    const terms = [...normalized.matchAll(/([+-]?)(\d*d\d+|\d+)/gi)];
+    return terms.length > 0 &&
+        terms.map(term => term[0]).join('') === normalized &&
+        terms.every(term => {
+            const dice = /^(\d*)d(\d+)$/i.exec(term[2]);
+            if (!dice) return true;
+            const count = parseInt(dice[1] || '1', 10);
+            const sides = parseInt(dice[2], 10);
+            return count >= 1 && count <= 100 && sides >= 2 && sides <= 1000;
+        });
+}
+
+function rollDiceFormula(formula) {
+    const normalized = formula.replace(/[−–]/g, '-').replace(/\s/g, '');
+    const terms = [...normalized.matchAll(/([+-]?)(\d*d\d+|\d+)/gi)];
+    if (!terms.length || terms.map(term => term[0]).join('') !== normalized) {
+        throw new Error(`Invalid damage formula: ${formula}`);
+    }
+
+    let total = 0;
+    const rolls = [];
+    let diceCount = 0;
+
+    terms.forEach((term, index) => {
+        const sign = term[1] === '-' ? -1 : 1;
+        const dice = /^(\d*)d(\d+)$/i.exec(term[2]);
+        if (!dice) {
+            total += sign * parseInt(term[2], 10);
+            rolls.push(term[0]);
+            return;
+        }
+
+        const count = parseInt(dice[1] || '1', 10);
+        const sides = parseInt(dice[2], 10);
+        diceCount += count;
+        if (count < 1 || diceCount > 100 || sides < 2 || sides > 1000) {
+            throw new Error(`Dice formula is out of range: ${formula}`);
+        }
+
+        const diceRolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1);
+        total += sign * diceRolls.reduce((sum, roll) => sum + roll, 0);
+        rolls.push(`${sign < 0 && index > 0 ? '-' : ''}${diceRolls.join(' + ')}`);
+    });
+
+    return { total, detail: rolls.join(' + ').replace(/\+ -/g, '- ') };
+}
+
+function renderRollLog() {
+    const log = document.getElementById('roll-log');
+    const entries = document.getElementById('roll-log-entries');
+    if (!log || !entries) return;
+
+    log.hidden = state.rollLog.length === 0;
+    entries.innerHTML = state.rollLog.map(entry => `
+        <li><time>${escapeHtml(entry.time)}</time><span>${escapeHtml(entry.text)}</span></li>
+    `).join('');
+}
+
+function addRollLogEntry(text) {
+    state.rollLog.push({ time: new Date().toLocaleTimeString(), text });
+    if (state.rollLog.length > 30) state.rollLog.shift();
+    renderRollLog();
+}
+
+window.toggleNpcRoller = function(index) {
+    const npc = state.currentEncounter?.npcs[index];
+    if (!npc) return;
+    if (state.expandedRollers.has(npc.id)) {
+        state.expandedRollers.delete(npc.id);
+    } else {
+        state.expandedRollers.add(npc.id);
+    }
+    renderNpcs();
+};
+
+window.rollNpcAttack = async function(npcIndex, attackIndex) {
+    const npc = state.currentEncounter?.npcs[npcIndex];
+    const attack = npc && getNpcAttacks(npc)[attackIndex];
+    if (!npc || !attack) return;
+
+    const result = await showInitiativeDialog(
+        `${attack.name} attack (d20 ${attack.bonus >= 0 ? '+' : ''}${attack.bonus})`,
+        attack.bonus,
+        `Roll Attack: ${attack.name}`,
+        { bonusLabel: 'Attack bonus', confirm: 'Use Roll', roll: 'Roll d20' }
+    );
+    if (!result) return;
+
+    const rolls = result.rolls.join(', ');
+    const rollText = result.mode === 'advantage'
+        ? `Advantage (${rolls}; chose ${result.d20Roll})`
+        : result.mode === 'disadvantage'
+            ? `Disadvantage (${rolls}; chose ${result.d20Roll})`
+            : String(result.d20Roll);
+    const total = result.d20Roll + attack.bonus;
+    addRollLogEntry(`${npc.displayName} — ${attack.name}: ${rollText} ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} = ${total} to hit`);
+};
+
+window.rollNpcDamage = function(npcIndex, attackIndex) {
+    const npc = state.currentEncounter?.npcs[npcIndex];
+    const attack = npc && getNpcAttacks(npc)[attackIndex];
+    if (!npc || !attack || !attack.damage.length) return;
+
+    const results = attack.damage.map(part => {
+        const result = rollDiceFormula(part.formula);
+        return `${result.total} ${part.type} (${part.formula}: ${result.detail})`;
+    });
+    addRollLogEntry(`${npc.displayName} — ${attack.name} damage: ${results.join(' + ')}`);
+};
 
 function getPassivePerception(npc) {
     if (Number.isInteger(npc.passivePerception)) {

@@ -122,6 +122,13 @@
             <div id="npcs-container" class="npcs-grid">
                 <!-- NPCs will be rendered here -->
             </div>
+            <section id="roll-log" class="roll-log" aria-label="Attack and damage roll log" hidden>
+                <div class="roll-log-header">
+                    <h3>Roll Log</h3>
+                    <button class="btn btn-secondary btn-sm" id="clear-roll-log-btn">Clear</button>
+                </div>
+                <ol id="roll-log-entries" aria-live="polite"></ol>
+            </section>
         </section>
     </div>
 
