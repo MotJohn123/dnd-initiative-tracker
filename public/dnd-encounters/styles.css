@@ -1102,6 +1102,11 @@ body {
     white-space: nowrap;
 }
 
+.roll-result {
+    color: var(--primary);
+    font-weight: 700;
+}
+
 .btn-icon {
     background: transparent;
     border: none;

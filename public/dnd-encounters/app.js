@@ -933,12 +933,17 @@ function renderRollLog() {
 
     log.hidden = state.rollLog.length === 0;
     entries.innerHTML = state.rollLog.map(entry => `
-        <li><time>${escapeHtml(entry.time)}</time><span>${escapeHtml(entry.text)}</span></li>
+        <li>
+            <time>${escapeHtml(entry.time)}</time>
+            <span>${entry.parts.map(part => part.result
+                ? `<strong class="roll-result">${escapeHtml(part.result)}</strong>`
+                : escapeHtml(part.text)).join('')}</span>
+        </li>
     `).join('');
 }
 
-function addRollLogEntry(text) {
-    state.rollLog.push({ time: new Date().toLocaleTimeString(), text });
+function addRollLogEntry(parts) {
+    state.rollLog.push({ time: new Date().toLocaleTimeString(), parts });
     if (state.rollLog.length > 30) state.rollLog.shift();
     renderRollLog();
 }
@@ -957,7 +962,10 @@ window.rollNpcAttack = function(npcIndex, attackIndex) {
 
     const d20Roll = Math.floor(Math.random() * 20) + 1;
     const total = d20Roll + attack.bonus;
-    addRollLogEntry(`${npc.displayName} — ${attack.name}: d20 ${d20Roll} ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} = ${total} to hit`);
+    addRollLogEntry([
+        { text: `${npc.displayName} — ${attack.name}: d20 ${d20Roll} ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} = ` },
+        { result: `${total} to hit` }
+    ]);
 };
 
 window.rollNpcDamage = function(npcIndex, attackIndex) {
@@ -965,11 +973,18 @@ window.rollNpcDamage = function(npcIndex, attackIndex) {
     const attack = npc && getNpcAttacks(npc)[attackIndex];
     if (!npc || !attack || !attack.damage.length) return;
 
-    const results = attack.damage.map(part => {
+    const results = attack.damage.map((part, index) => {
         const result = rollDiceFormula(part.formula);
-        return `${result.total} ${part.type} (${part.formula}: ${result.detail})`;
+        return [
+            { text: `${index > 0 ? ' + ' : ''}` },
+            { result: `${result.total} ${part.type}` },
+            { text: ` (${part.formula}: ${result.detail})` }
+        ];
     });
-    addRollLogEntry(`${npc.displayName} — ${attack.name} damage: ${results.join(' + ')}`);
+    addRollLogEntry([
+        { text: `${npc.displayName} — ${attack.name} damage: ` },
+        ...results.flat()
+    ]);
 };
 
 function getPassivePerception(npc) {
