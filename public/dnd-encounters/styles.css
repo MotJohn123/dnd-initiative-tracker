@@ -1000,28 +1000,31 @@ body {
 
 .npc-roller-row > td {
     background: var(--bg-darker);
-    padding: 10px 14px;
+    padding: 4px 10px;
 }
 
 .npc-attack-list {
     display: grid;
-    gap: 8px;
+    gap: 4px;
 }
 
 .npc-attack {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
-    padding: 10px;
+    padding: 5px 8px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
 }
 
 .npc-attack-info {
-    display: grid;
-    gap: 2px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    flex: 1;
+    min-width: 0;
 }
 
 .npc-attack-info strong {
@@ -1050,11 +1053,18 @@ body {
 }
 
 .roll-log {
-    margin-top: 16px;
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 900;
+    width: 420px;
+    max-width: calc(100vw - 32px);
+    max-height: 250px;
     padding: 12px 16px;
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
 
 .roll-log[hidden] {

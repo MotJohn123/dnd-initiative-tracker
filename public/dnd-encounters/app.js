@@ -8,7 +8,7 @@ const state = {
     currentEncounter: null,
     parsedCreatures: [],
     editingNpcIndex: null,
-    expandedRollers: new Set(),
+    expandedRollerIndex: null,
     rollLog: []
 };
 
@@ -424,7 +424,7 @@ function openEncounter(encounterId) {
     if (!encounter) return;
 
     state.currentEncounter = encounter;
-    state.expandedRollers.clear();
+    state.expandedRollerIndex = null;
     state.rollLog = [];
     document.getElementById('encounter-title').textContent = encounter.name;
 
@@ -746,7 +746,7 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
     const hpClass = hpPercent > 50 ? 'high' : hpPercent > 25 ? 'medium' : 'low';
     const isDead = npc.currentHp <= 0;
     const attacks = getNpcAttacks(npc);
-    const isRollerOpen = state.expandedRollers.has(npc.id);
+    const isRollerOpen = state.expandedRollerIndex === index;
 
     return `
         <tr class="npc-row ${isDead ? 'dead' : ''} ${isGrouped ? 'grouped' : ''}" data-index="${index}">
@@ -946,35 +946,18 @@ function addRollLogEntry(text) {
 window.toggleNpcRoller = function(index) {
     const npc = state.currentEncounter?.npcs[index];
     if (!npc) return;
-    if (state.expandedRollers.has(npc.id)) {
-        state.expandedRollers.delete(npc.id);
-    } else {
-        state.expandedRollers.add(npc.id);
-    }
+    state.expandedRollerIndex = state.expandedRollerIndex === index ? null : index;
     renderNpcs();
 };
 
-window.rollNpcAttack = async function(npcIndex, attackIndex) {
+window.rollNpcAttack = function(npcIndex, attackIndex) {
     const npc = state.currentEncounter?.npcs[npcIndex];
     const attack = npc && getNpcAttacks(npc)[attackIndex];
     if (!npc || !attack) return;
 
-    const result = await showInitiativeDialog(
-        `${attack.name} attack (d20 ${attack.bonus >= 0 ? '+' : ''}${attack.bonus})`,
-        attack.bonus,
-        `Roll Attack: ${attack.name}`,
-        { bonusLabel: 'Attack bonus', confirm: 'Use Roll', roll: 'Roll d20' }
-    );
-    if (!result) return;
-
-    const rolls = result.rolls.join(', ');
-    const rollText = result.mode === 'advantage'
-        ? `Advantage (${rolls}; chose ${result.d20Roll})`
-        : result.mode === 'disadvantage'
-            ? `Disadvantage (${rolls}; chose ${result.d20Roll})`
-            : String(result.d20Roll);
-    const total = result.d20Roll + attack.bonus;
-    addRollLogEntry(`${npc.displayName} — ${attack.name}: ${rollText} ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} = ${total} to hit`);
+    const d20Roll = Math.floor(Math.random() * 20) + 1;
+    const total = d20Roll + attack.bonus;
+    addRollLogEntry(`${npc.displayName} — ${attack.name}: d20 ${d20Roll} ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} = ${total} to hit`);
 };
 
 window.rollNpcDamage = function(npcIndex, attackIndex) {
@@ -1562,6 +1545,7 @@ window.duplicateNpc = function(index) {
 
     // Insert after the last NPC of the same type
     const lastSameTypeIndex = state.currentEncounter.npcs.map((n, i) => ({ n, i })).filter(x => x.n.baseName === npc.baseName).pop().i;
+    state.expandedRollerIndex = null;
     state.currentEncounter.npcs.splice(lastSameTypeIndex + 1, 0, copy);
     
     saveToStorage();
@@ -1574,6 +1558,7 @@ window.deleteNpc = async function(index) {
     const confirmed = await showConfirmDialog(`Delete ${npc.displayName}?`, 'Delete NPC');
     if (!confirmed) return;
 
+    state.expandedRollerIndex = null;
     state.currentEncounter.npcs.splice(index, 1);
     saveToStorage();
     renderNpcs();
