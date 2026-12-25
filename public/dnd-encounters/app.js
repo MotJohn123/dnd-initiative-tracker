@@ -693,7 +693,9 @@ function renderNpcs() {
             <thead>
                 <tr>
                     <th class="col-name">Name</th>
-                    <th class="col-type">Type</th>
+                    <th class="col-resistances">Resistances</th>
+                    <th class="col-immunities">Immunities</th>
+                    <th class="col-senses">Senses</th>
                     <th class="col-ac">AC / PP</th>
                     <th class="col-hp">HP</th>
                     <th class="col-trackers">Trackers</th>
@@ -720,10 +722,9 @@ function renderNpcGroup(group) {
     if (isMultiple) {
         html += `
             <tr class="group-header-row">
-                <td colspan="6">
+                <td colspan="8">
                     <div class="group-header">
                         <span class="group-name">${escapeHtml(template.baseName || template.name)}</span>
-                        <span class="group-info">${template.size} ${template.type}</span>
                         <span class="group-count">×${instances.length}</span>
                         <button class="btn-icon btn-tracker" onclick="sendToTracker(${instances[0].index})" title="Send to Initiative Tracker"><i class="fas fa-crosshairs"></i></button>
                         <button class="btn-icon" onclick="duplicateNpc(${instances[0].index})" title="Add Copy"><i class="fas fa-plus"></i></button>
@@ -741,6 +742,47 @@ function renderNpcGroup(group) {
     return html;
 }
 
+const DAMAGE_TYPE_ICONS = [
+    { type: 'acid', emoji: '🧪' },
+    { type: 'bludgeoning', emoji: '🔨' },
+    { type: 'cold', emoji: '❄️' },
+    { type: 'fire', emoji: '🔥' },
+    { type: 'force', emoji: '✨' },
+    { type: 'lightning', emoji: '⚡' },
+    { type: 'necrotic', emoji: '💀' },
+    { type: 'piercing', emoji: '🏹' },
+    { type: 'poison', emoji: '☠️' },
+    { type: 'psychic', emoji: '🧠' },
+    { type: 'radiant', emoji: '☀️' },
+    { type: 'slashing', emoji: '⚔️' },
+    { type: 'thunder', emoji: '🌩️' }
+];
+
+const SENSE_ICONS = [
+    { name: 'Blindsight', emoji: '👁️' },
+    { name: 'Darkvision', emoji: '🌙' },
+    { name: 'Tremorsense', emoji: '🌡️' },
+    { name: 'Truesight', emoji: '🔎' }
+];
+
+function renderDamageTypeIcons(value) {
+    const text = String(value || '');
+    return DAMAGE_TYPE_ICONS
+        .filter(({ type }) => new RegExp(`\\b${type}\\b`, 'i').test(text))
+        .map(({ type, emoji }) => `<span class="npc-damage-icon" role="img" aria-label="${type}" title="${type} damage">${emoji}</span>`)
+        .join('');
+}
+
+function renderSenseIcons(value) {
+    const text = String(value || '');
+    return SENSE_ICONS.map(({ name, emoji }) => {
+        const match = text.match(new RegExp(`\\b${name}\\s+(\\d+)\\s*ft\\.?`, 'i'));
+        if (!match) return '';
+
+        return `<span class="npc-sense" role="img" aria-label="${name}, ${match[1]} feet" title="${name}: ${match[1]} ft."><span class="npc-sense-icon" aria-hidden="true">${emoji}</span><span class="npc-sense-range">${match[1]}</span></span>`;
+    }).join('');
+}
+
 function renderNpcTableRow(npc, index, isGrouped = false) {
     const hpPercent = Math.max(0, (npc.currentHp / npc.maxHp) * 100);
     const hpClass = hpPercent > 50 ? 'high' : hpPercent > 25 ? 'medium' : 'low';
@@ -753,8 +795,14 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
             <td class="col-name">
                 <span class="npc-name" onclick="startInlineRename(${index}, this)">${escapeHtml(npc.displayName)}</span>
             </td>
-            <td class="col-type">
-                ${isGrouped ? '' : `<span class="npc-type-info">${npc.size} ${npc.type}</span>`}
+            <td class="col-resistances">
+                <div class="npc-damage-icons">${renderDamageTypeIcons(npc.resistances)}</div>
+            </td>
+            <td class="col-immunities">
+                <div class="npc-damage-icons">${renderDamageTypeIcons(npc.immunities)}</div>
+            </td>
+            <td class="col-senses">
+                <div class="npc-senses">${renderSenseIcons(npc.senses)}</div>
             </td>
             <td class="col-ac">
                 <span class="ac-value" title="Click to edit Armor Class" onclick="startInlineStatEdit(${index}, 'ac', this)">${npc.ac}</span>
@@ -796,7 +844,7 @@ function renderNpcTableRow(npc, index, isGrouped = false) {
         </tr>
         ${isRollerOpen ? `
             <tr class="npc-roller-row">
-                <td colspan="6">
+                <td colspan="8">
                     ${attacks.length ? `
                         <div class="npc-attack-list">
                             ${attacks.map((attack, attackIndex) => `

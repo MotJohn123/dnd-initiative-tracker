@@ -680,11 +680,6 @@ body {
     font-size: 0.95rem;
 }
 
-.group-info {
-    color: var(--text-muted);
-    font-size: 0.8rem;
-}
-
 .group-count {
     background: var(--primary);
     color: var(--bg-dark);
@@ -722,14 +717,46 @@ body {
     color: var(--danger);
 }
 
-.col-type {
-    color: #b0b0c0;
-    font-size: 0.8rem;
-    min-width: 80px;
+.col-resistances,
+.col-immunities,
+.col-senses {
+    text-align: center;
 }
 
-.npc-type-info {
-    display: block;
+.col-resistances,
+.col-immunities {
+    min-width: 58px;
+}
+
+.col-senses {
+    min-width: 76px;
+}
+
+.npc-damage-icons,
+.npc-senses {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.npc-damage-icon,
+.npc-sense-icon {
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.npc-sense {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    white-space: nowrap;
+    font-size: 0.8rem;
+}
+
+.npc-sense-range {
+    font-variant-numeric: tabular-nums;
 }
 
 .npc-cr {
