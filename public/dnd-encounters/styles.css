@@ -1134,6 +1134,14 @@ body {
     font-weight: 700;
 }
 
+.roll-entry-attack .roll-result {
+    color: #60a5fa;
+}
+
+.roll-entry-damage .roll-result {
+    color: #c084fc;
+}
+
 .roll-result.critical-miss {
     color: var(--danger);
 }

@@ -980,8 +980,8 @@ function renderRollLog() {
     if (!log || !entries) return;
 
     log.hidden = state.rollLog.length === 0;
-    entries.innerHTML = state.rollLog.map(entry => `
-        <li>
+    entries.innerHTML = [...state.rollLog].reverse().map(entry => `
+        <li class="roll-entry-${entry.type}">
             <time>${escapeHtml(entry.time)}</time>
             <span>${entry.parts.map(part => part.result
                 ? `<strong class="roll-result ${part.resultClass || ''}">${escapeHtml(part.result)}</strong>`
@@ -990,8 +990,8 @@ function renderRollLog() {
     `).join('');
 }
 
-function addRollLogEntry(parts) {
-    state.rollLog.push({ time: new Date().toLocaleTimeString(), parts });
+function addRollLogEntry(parts, type) {
+    state.rollLog.push({ time: new Date().toLocaleTimeString(), parts, type });
     if (state.rollLog.length > 30) state.rollLog.shift();
     renderRollLog();
 }
@@ -1020,7 +1020,7 @@ window.rollNpcAttack = function(npcIndex, attackIndex) {
                     : `${total} to hit`,
             resultClass: d20Roll === 1 ? 'critical-miss' : d20Roll === 20 ? 'critical-hit' : ''
         }
-    ]);
+    ], 'attack');
 };
 
 window.rollNpcDamage = function(npcIndex, attackIndex) {
@@ -1039,7 +1039,7 @@ window.rollNpcDamage = function(npcIndex, attackIndex) {
     addRollLogEntry([
         { text: `${npc.displayName} — ${attack.name} damage: ` },
         ...results.flat()
-    ]);
+    ], 'damage');
 };
 
 function getPassivePerception(npc) {
