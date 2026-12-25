@@ -984,7 +984,7 @@ function renderRollLog() {
         <li>
             <time>${escapeHtml(entry.time)}</time>
             <span>${entry.parts.map(part => part.result
-                ? `<strong class="roll-result">${escapeHtml(part.result)}</strong>`
+                ? `<strong class="roll-result ${part.resultClass || ''}">${escapeHtml(part.result)}</strong>`
                 : escapeHtml(part.text)).join('')}</span>
         </li>
     `).join('');
@@ -1012,7 +1012,14 @@ window.rollNpcAttack = function(npcIndex, attackIndex) {
     const total = d20Roll + attack.bonus;
     addRollLogEntry([
         { text: `${npc.displayName} — ${attack.name}: d20 ${d20Roll} ${attack.bonus >= 0 ? '+' : ''}${attack.bonus} = ` },
-        { result: `${total} to hit` }
+        {
+            result: d20Roll === 1
+                ? `Critical miss — ${total} to hit`
+                : d20Roll === 20
+                    ? `Critical hit — ${total} to hit`
+                    : `${total} to hit`,
+            resultClass: d20Roll === 1 ? 'critical-miss' : d20Roll === 20 ? 'critical-hit' : ''
+        }
     ]);
 };
 

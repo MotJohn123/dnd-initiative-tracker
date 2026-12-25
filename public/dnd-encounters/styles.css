@@ -1134,6 +1134,14 @@ body {
     font-weight: 700;
 }
 
+.roll-result.critical-miss {
+    color: var(--danger);
+}
+
+.roll-result.critical-hit {
+    color: var(--success);
+}
+
 .btn-icon {
     background: transparent;
     border: none;
